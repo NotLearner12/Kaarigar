@@ -204,6 +204,51 @@ try {
     const w = await context.newPage();
     const pageErrors: string[] = [];
     w.on('pageerror', (e: Error) => pageErrors.push(e.message));
+
+    // ---- Job and Kamai voice panels belong to browser history ----
+    console.log('\n--- Voice panels follow browser history ---\n');
+    await w.goto(`${base}/`, { waitUntil: 'networkidle' });
+    await w.waitForSelector('#home-dashboard', { timeout: 20_000 });
+
+    await w.locator('#action-add-job-btn').click();
+    await w.waitForSelector('#voice-assistant-overlay', { timeout: 20_000 });
+    check('Job voice opens normally from Home', await w.locator('#voice-assistant-overlay').isVisible());
+    check('Job voice adds a browser-history URL', new URL(w.url()).searchParams.get('assistant') === 'add_job');
+    await w.goBack();
+    await w.waitForSelector('#voice-assistant-overlay', { state: 'hidden', timeout: 20_000 });
+    check('Back closes Job voice and returns to Home', new URL(w.url()).pathname === '/' && await w.locator('#home-dashboard').isVisible());
+
+    await w.locator('#action-add-kamai-btn').click();
+    await w.waitForSelector('#voice-assistant-overlay', { timeout: 20_000 });
+    check('Kamai voice opens normally from Home', await w.locator('#voice-assistant-overlay').isVisible());
+    check('Kamai voice adds a browser-history URL', new URL(w.url()).searchParams.get('assistant') === 'add_kamai');
+    await w.goBack();
+    await w.waitForSelector('#voice-assistant-overlay', { state: 'hidden', timeout: 20_000 });
+    check('Back closes Kamai voice and returns to Home', new URL(w.url()).pathname === '/' && await w.locator('#home-dashboard').isVisible());
+
+    await w.goForward();
+    await w.waitForSelector('#voice-assistant-overlay', { timeout: 20_000 });
+    check('Forward reopens the same Kamai voice panel', new URL(w.url()).searchParams.get('assistant') === 'add_kamai');
+    await w.locator('#close-voice-assistant').click();
+    await w.waitForSelector('#voice-assistant-overlay', { state: 'hidden', timeout: 20_000 });
+    check('the existing X still returns to Home', new URL(w.url()).pathname === '/' && await w.locator('#home-dashboard').isVisible());
+
+    await w.setViewportSize({ width: 390, height: 844 });
+    await w.locator('#action-add-job-btn').click();
+    await w.waitForSelector('#voice-assistant-overlay', { timeout: 20_000 });
+    await w.goBack();
+    await w.waitForSelector('#voice-assistant-overlay', { state: 'hidden', timeout: 20_000 });
+    check('phone-sized Back returns from Job voice to Home', await w.locator('#home-dashboard').isVisible());
+
+    await w.setViewportSize({ width: 820, height: 1180 });
+    await w.locator('#action-add-kamai-btn').click();
+    await w.waitForSelector('#voice-assistant-overlay', { timeout: 20_000 });
+    await w.goBack();
+    await w.waitForSelector('#voice-assistant-overlay', { state: 'hidden', timeout: 20_000 });
+    check('tablet-sized Back returns from Kamai voice to Home', await w.locator('#home-dashboard').isVisible());
+
+    await w.setViewportSize({ width: 900, height: 1000 });
+
     await w.goto(`${base}/jobs`, { waitUntil: 'networkidle' });
     await w.bringToFront();
     await w.waitForSelector(`#job-card-${jobRequested}`, { timeout: 20_000 });

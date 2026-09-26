@@ -4,7 +4,7 @@
  */
 
 import React, { useState, useEffect, useCallback } from 'react';
-import { Routes, Route, Navigate, useNavigate } from 'react-router-dom';
+import { Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { Navbar } from './components/Navbar';
 import { HomeDashboard } from './components/HomeDashboard';
 import { DigitalPassport } from './components/DigitalPassport';
@@ -45,6 +45,7 @@ import { isLanguageSelectable } from './data/translations';
 
 export default function App() {
   const navigate = useNavigate();
+  const location = useLocation();
   const { status } = useAuth();
   const outbox = useOutbox();
 
@@ -271,8 +272,50 @@ export default function App() {
   const handleOpenVoiceAssistant = (
     context: AssistantContext = 'onboarding'
   ) => {
+    if (context === 'add_job' || context === 'add_kamai') {
+      const params = new URLSearchParams(location.search);
+      params.set('assistant', context);
+      navigate(
+        { pathname: location.pathname, search: `?${params.toString()}` },
+        { state: { ...(location.state ?? {}), voiceAssistantEntry: true } }
+      );
+      return;
+    }
     setVoiceContext(context);
     setIsVoiceModalOpen(true);
+  };
+
+  /**
+   * Job and Kamai voice entry is represented in the URL so browser Back and
+   * device Back gestures restore the exact page that opened the panel. A
+   * direct link remains safe: closing it removes the query in place instead of
+   * sending the user outside the app when there is no known in-app entry.
+   */
+  const requestedVoiceContext = new URLSearchParams(location.search).get('assistant');
+  const routedVoiceContext: AssistantContext | null =
+    requestedVoiceContext === 'add_job' || requestedVoiceContext === 'add_kamai'
+      ? requestedVoiceContext
+      : null;
+  const isRoutedVoiceAssistant = routedVoiceContext !== null;
+
+  const handleCloseVoiceAssistant = () => {
+    if (!isRoutedVoiceAssistant) {
+      setIsVoiceModalOpen(false);
+      return;
+    }
+
+    if (location.state?.voiceAssistantEntry === true) {
+      navigate(-1);
+      return;
+    }
+
+    const params = new URLSearchParams(location.search);
+    params.delete('assistant');
+    const search = params.toString();
+    navigate(
+      { pathname: location.pathname, search: search ? `?${search}` : '' },
+      { replace: true, state: location.state }
+    );
   };
 
   /**
@@ -669,9 +712,9 @@ export default function App() {
 
       {/* Voice-First AI Assistant Modal */}
       <VoiceAssistantModal
-        isOpen={isVoiceModalOpen}
-        onClose={() => setIsVoiceModalOpen(false)}
-        context={voiceContext}
+        isOpen={isRoutedVoiceAssistant || isVoiceModalOpen}
+        onClose={handleCloseVoiceAssistant}
+        context={routedVoiceContext ?? voiceContext}
         currentLanguage={currentLanguage}
         onChangeLanguage={() => setIsLangModalOpen(true)}
         workerProfile={profile}
